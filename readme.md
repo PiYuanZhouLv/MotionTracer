@@ -4,7 +4,7 @@
 
 Because of the low quality of the sensor, the ambitious project is taken down.
 
-# MotionTracer\[:construction:WIP] - To trace and visualize your motion without GPS.
+# MotionTracer\[ :construction: WIP] - To trace and visualize your motion without GPS.
 
 This can be served on an custom https server or Github Pages and used on an device that support `DeviceMotionEvent` and `DeviceOrientationEvent`, and even usable offline when Service Worker registered or installed like an app when PWA (Prograss Web Application) is supported.
 
