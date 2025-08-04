@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+    <meta charset="utf-8">
+    <title>Orientation Test</title>
+    <script type="importmap">
+            {
+                "imports":{
+                    "three": "/three/build/three.module.js",
+                    "three/addons/": "/three/examples/jsm/"
+                }
+            }
+        </script>
+</head>
+
+<body>
+    <div id="debug" style="position: fixed; top: 0; left: 0; z-index: 9999; background-color: white;"></div>
+    <script type="module">
+        import * as THREE from "three";
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+        const renderer = new THREE.WebGLRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.domElement.style.position = "fixed";
+        renderer.domElement.style.left = "0";
+        renderer.domElement.style.top = "0";
+        document.body.appendChild(renderer.domElement);
+
+        // const geometry = new THREE.BoxGeometry(1, 1, 1);
+        // const material = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+        // const cube = new THREE.Mesh(geometry, material);
+        // scene.add(cube);
+
+        const gridHelper = new THREE.GridHelper(10, 10);
+        scene.add(gridHelper);
+
+        const axesHelper = new THREE.AxesHelper(5);
+        axesHelper.position.y = 0.01;
+        scene.add(axesHelper);
+
+        camera.position.x = 2
+        camera.position.y = 2
+        camera.position.z = 2
+        var pos = camera.position
+        camera.lookAt(0, 0, 0)
+
+        var clock = new THREE.Clock()
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            // velocity.add((new THREE.Vector3(...(acceleration.toArray().map(v=>Math.abs(v)<0.1?0:v)))).multiplyScalar(delta))
+            // pos.add(velocity.clone().multiplyScalar(delta))
+            document.getElementById('debug').innerText = `ori: ${window.orientation}
+fps: ${1/delta}
+int: ${interval}
+acc: ${acceleration.toArray().map(v=>v.toFixed(2).padStart(5))}
+vel: ${velocity.toArray().map(v=>v.toFixed(5))}
+pos: ${pos.toArray().map(v=>v.toFixed(2))}
+accacc: ${accacc.toArray().map(v=>v.toFixed(5))}
+orgacc: ${orgacc.toArray().map(v=>v.toFixed(5))}
+maxacc: ${maxacc.toArray().map(v=>v.toFixed(2))}
+offacc: ${offacc.toArray().map(v=>v.toFixed(2))}
+accoff: ${accoff.toArray().map(v=>v.toFixed(2))}`
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener("resize", e => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;    
+            camera.updateProjectionMatrix();
+        });
+
+        const to_rad = 2 * Math.PI / 360;
+        function bindOrientationEvent() {
+            window.addEventListener("deviceorientation", (ev) => {
+                // Reference: https://www.cnblogs.com/dojo-lzz/p/14902182.html
+                camera.quaternion.setFromEuler(new THREE.Euler(ev.beta * to_rad, ev.alpha * to_rad, - ev.gamma * to_rad, 'YXZ')).multiply(new THREE.Quaternion(- Math.sqrt(0.5), 0, 0, Math.sqrt(0.5))).multiply((new THREE.Quaternion()).setFromAxisAngle(new THREE.Vector3(0, 0, 1), window.orientation ? -window.orientation * to_rad : 0))
+            }, false)
+        }
+        var velocity = new THREE.Vector3()
+        var acceleration = new THREE.Vector3()
+        var accacc = new THREE.Vector3()
+        var orgacc = new THREE.Vector3()
+        var maxacc = new THREE.Vector3()
+        var offacc = new THREE.Vector3()
+        var accoff = new THREE.Vector3()
+        var onoff = false
+        var offcount = 0
+        var interval = 0
+        var clock = new THREE.Clock()
+        function bindMotionEvent() {
+            window.addEventListener("devicemotion", (ev)=>{
+                interval = clock.getDelta()
+                orgacc.add((new THREE.Vector3(ev.acceleration.x, ev.acceleration.z, -ev.acceleration.y)).multiplyScalar(ev.interval/1000))
+                acceleration.set(ev.acceleration.x, ev.acceleration.z, -ev.acceleration.y)
+                accacc.add(acceleration.clone().multiplyScalar(ev.interval/1000))
+                if(onoff){
+                    offacc.add(acceleration)
+                    offcount++
+                }
+                velocity.add(acceleration.clone().sub(accoff).multiplyScalar(interval))
+                pos.add(velocity.clone().multiplyScalar(interval))
+                maxacc.max(acceleration.clone().max(acceleration.clone().negate()))
+            })
+        }
+        if ("requestPermission" in DeviceOrientationEvent) {
+            function dealOrientationPermission(){
+                const layer = document.createElement('div')
+                layer.innerText = 'This app needs to get your orientation, please click for permission!'
+                layer.style.backgroundColor = '#ffffffc0'
+                layer.style.position = 'fixed'
+                layer.style.left = '0'
+                layer.style.right = '0'
+                layer.style.top = '0'
+                layer.style.bottom = '0'
+                layer.style.zIndex = 9999
+                layer.style.textAlign = 'center'
+                layer.style.verticalAlign = 'middle'
+                layer.onclick = () => {
+                    DeviceOrientationEvent.requestPermission().then((ps)=>{
+                        if(ps==='granted'){
+                            bindOrientationEvent()
+                            layer.remove()
+                        }
+                    })
+                }
+                document.body.appendChild(layer)
+            }
+            DeviceOrientationEvent.requestPermission().then((permissionState)=>{
+                if(permissionState==='denied'){
+                    dealOrientationPermission()
+                }else{
+                    bindOrientationEvent()
+                }
+            }).catch((err)=>{
+                dealOrientationPermission()
+            })
+        } else {
+            bindOrientationEvent()
+        }
+        if ("requestPermission" in DeviceMotionEvent) {
+            function dealMotionPermission(){
+                const layer = document.createElement('div')
+                layer.innerText = 'This app needs to get your Motion, please click for permission!'
+                layer.style.backgroundColor = '#ffffffc0'
+                layer.style.position = 'fixed'
+                layer.style.left = '0'
+                layer.style.right = '0'
+                layer.style.top = '0'
+                layer.style.bottom = '0'
+                layer.style.zIndex = 9999
+                layer.style.textAlign = 'center'
+                layer.style.verticalAlign = 'middle'
+                layer.onclick = () => {
+                    DeviceMotionEvent.requestPermission().then((ps)=>{
+                        if(ps==='granted'){
+                            bindMotionEvent()
+                            layer.remove()
+                        }
+                    })
+                }
+                document.body.appendChild(layer)
+            }
+            DeviceMotionEvent.requestPermission().then((permissionState)=>{
+                if(permissionState==='denied'){
+                    dealMotionPermission()
+                }else{
+                    bindMotionEvent()
+                }
+            }).catch((err)=>{
+                dealMotionPermission()
+            })
+        } else {
+            bindMotionEvent()
+        }
+
+        document.getElementById("debug").addEventListener("click", ()=>{
+            if(!onoff){
+                offacc = new THREE.Vector3()
+                offcount = 0
+                onoff = true
+            }else{
+                onoff = false
+                accoff = offacc.divideScalar(offcount)
+                velocity = new THREE.Vector3()
+            }
+        })
+
+        animate();
+
+    </script>
+</body>
+
+</html>
